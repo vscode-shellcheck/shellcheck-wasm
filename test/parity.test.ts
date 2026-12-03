@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SHELLCHECK_VERSION } from "../src/index.js";
 import {
   createTestShellCheck,
   fixtureRoot,
@@ -36,6 +37,7 @@ interface Scenario {
   readonly rejectStdout?: string;
 }
 
+const editorconfigRoot = path.join(fixtureRoot, "editorconfig");
 const rcRoot = path.join(fixtureRoot, "rc");
 const srcRoot = path.join(fixtureRoot, "src");
 const fixture = (...parts: string[]): string =>
@@ -221,12 +223,37 @@ const scenarios: readonly Scenario[] = [
   {
     name: "--version",
     args: ["--version"],
-    expectStdout: "version: 0.11.0",
+    expectStdout: `version: ${SHELLCHECK_VERSION.slice(1)}`,
   },
   {
     name: "--list-optional",
     args: ["--list-optional"],
     expectStdout: "name:",
+  },
+  {
+    name: ".editorconfig shellcheck.* directives apply to matching files",
+    args: ["-f", "json1", "script.sh"],
+    hostDir: editorconfigRoot,
+    pwd: "",
+    expectStdout: '"code":2034',
+    rejectStdout: '"code":2086',
+  },
+  {
+    name: "--extended-analysis=local treats sourced files as boundaries",
+    args: ["-x", "--extended-analysis=local", "-f", "json1", "-s", "bash", "-"],
+    stdin: 'source ./exit.sh\necho "after"\n',
+    hostDir: srcRoot,
+    pwd: "",
+    expectStdout: '{"comments":[]}',
+  },
+  {
+    name: "--files-from - reads input file paths from stdin",
+    args: ["--files-from", "-", "-f", "json1"],
+    stdin: "child/nested/deep.sh\n",
+    hostDir: rcRoot,
+    pwd: "",
+    expectStdout: '"code":2034',
+    rejectStdout: '"code":2086',
   },
   {
     name: "a 500-line script as json1",
