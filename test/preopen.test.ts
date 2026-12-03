@@ -307,4 +307,17 @@ describe.skipIf(skipWorkerTests())("read-only preopen with ShellCheck", () => {
     expect(comments[0]?.code).toBe(1091);
     expect(comments[0]?.message).toMatch(/permission denied/i);
   });
+
+  it("applies .editorconfig shellcheck.* directives for matching files", async () => {
+    const mount = memoryFileSystem({
+      "/.editorconfig": "root = true\n\n[*.sh]\nshellcheck.disable = SC2086\n",
+      "/work/app.sh": "#!/bin/bash\nunused=1\necho $1\n",
+    });
+    const result = await shellcheck.lint({
+      args: ["-f", "json1", "work/app.sh"],
+      env: { PWD: "/" },
+      fs: mount,
+    });
+    expect(codesOf(result.stdout)).toEqual([2034]);
+  });
 });
